@@ -79,7 +79,7 @@ onInit: async (payload) => {
       menuName: 'Applications',
       activities: [
         { activityKey: 'apps', activityName: 'Apps' },
-        { activityKey: 'app-create', activityName: 'Create Page' },
+        { activityKey: 'apps-create', activityName: 'Create Page' },
       ],
     },
     {

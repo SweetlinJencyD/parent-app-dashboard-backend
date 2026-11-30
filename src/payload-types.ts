@@ -195,8 +195,30 @@ export interface Application {
   applicationId: string;
   applicationName: string;
   applicationVersion: string;
-  applicationIcon: 'ShoppingCart' | 'MapPin' | 'Chart' | 'LayoutGrid';
+  applicationIcon?:
+    | (
+        | 'ShoppingCart'
+        | 'GraduationCap'
+        | 'BookOpen'
+        | 'Briefcase'
+        | 'Building2'
+        | 'Users'
+        | 'UserRound'
+        | 'Monitor'
+        | 'Smartphone'
+        | 'Mail'
+        | 'MessageCircle'
+        | 'MapPin'
+        | 'Globe'
+        | 'Chart'
+        | 'PieChart'
+        | 'Home'
+        | 'Settings'
+        | 'LayoutGrid'
+      )
+    | null;
   applicationLink: string;
+  applicationStatus: 'Active' | 'Deactive';
   applicationImage?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
@@ -425,6 +447,7 @@ export interface ApplicationsSelect<T extends boolean = true> {
   applicationVersion?: T;
   applicationIcon?: T;
   applicationLink?: T;
+  applicationStatus?: T;
   applicationImage?: T;
   updatedAt?: T;
   createdAt?: T;

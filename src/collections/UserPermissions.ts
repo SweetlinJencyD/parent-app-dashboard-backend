@@ -1,4 +1,3 @@
-
 import type { CollectionConfig } from 'payload'
 
 const isAdmin = async (req: any) => {

@@ -1,8 +1,37 @@
-
 import type { CollectionConfig } from 'payload'
 
 export const Users: CollectionConfig = {
   slug: 'users',
+
+  hooks: {
+    beforeValidate: [
+      async ({ data, operation, req }) => {
+        if (operation !== 'create' || !data) return data
+
+        const existingUsers = await req.payload.find({
+          collection: 'users',
+          limit: 10000,
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+        })
+
+        let maxNumber = 0
+
+        for (const user of existingUsers.docs) {
+          const match = String(user.userID || '').match(/^EMP(\d+)$/)
+
+          if (match) {
+            maxNumber = Math.max(maxNumber, Number(match[1]))
+          }
+        }
+
+        data.userID = `EMP${String(maxNumber + 1).padStart(3, '0')}`
+
+        return data
+      },
+    ],
+  },
 
   admin: {
     useAsTitle: 'username',
