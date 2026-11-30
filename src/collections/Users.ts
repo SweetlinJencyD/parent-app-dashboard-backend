@@ -65,7 +65,7 @@ export const Users: CollectionConfig = {
       name: 'userrole',
       type: 'relationship',
       relationTo: 'roles',
-      required: true,
+      required: false,
       label: 'User Role',
     },
   ],
