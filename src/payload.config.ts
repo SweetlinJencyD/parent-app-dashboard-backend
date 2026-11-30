@@ -17,14 +17,16 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 export default buildConfig({
-  cors: [
+cors: [
   'http://localhost:3000',
   'http://localhost:5173',
+  'https://parent-app-nu.vercel.app',
 ],
 
 csrf: [
   'http://localhost:3000',
   'http://localhost:5173',
+  'https://parent-app-nu.vercel.app',
 ],
 
   admin: {
