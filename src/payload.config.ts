@@ -95,27 +95,30 @@ onInit: async (payload) => {
 
   for (const permission of defaultPermissions) {
     const existing = await payload.find({
-      collection: 'permissions',
-      where: {
-        menuKey: {
-          equals: permission.menuKey,
-        },
-      },
-      limit: 1,
-    })
+  collection: 'permissions',
+  where: {
+    menuKey: {
+      equals: permission.menuKey,
+    },
+  },
+  limit: 1,
+  overrideAccess: true,
+})
 
-    if (existing.docs.length === 0) {
-      await payload.create({
-        collection: 'permissions',
-        data: permission,
-      })
-    } else {
-      await payload.update({
-        collection: 'permissions',
-        id: existing.docs[0].id,
-        data: permission,
-      })
-    }
+if (existing.docs.length === 0) {
+  await payload.create({
+    collection: 'permissions',
+    data: permission,
+    overrideAccess: true,
+  })
+} else {
+  await payload.update({
+    collection: 'permissions',
+    id: existing.docs[0].id,
+    data: permission,
+    overrideAccess: true,
+  })
+}
   }
 },
 
