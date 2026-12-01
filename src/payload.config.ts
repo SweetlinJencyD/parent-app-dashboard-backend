@@ -16,6 +16,14 @@ import { ActivityLogs } from './collections/ActivityLogs'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+const payloadSecret = process.env.PAYLOAD_SECRET
+
+if (!payloadSecret) {
+  throw new Error(
+    'PAYLOAD_SECRET is missing. Set a stable, strong PAYLOAD_SECRET in the Render environment variables.',
+  )
+}
+
 export default buildConfig({
 cors: [
   'http://localhost:3000',
@@ -40,7 +48,7 @@ csrf: [
 
   editor: lexicalEditor(),
 
-  secret: process.env.PAYLOAD_SECRET || '',
+  secret: payloadSecret,
 
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
