@@ -32,69 +32,98 @@ type MenuPermission = {
 
 export const UserMenuPermissionsField = ({ path }: { path: string }) => {
   const { value, setValue } = useField({ path })
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [permissionRecords, setPermissionRecords] = useState<PermissionRecord[]>([])
 
   const menuPermissions = Array.isArray(value)
     ? (value as MenuPermission[])
     : []
 
   useEffect(() => {
+    let active = true
+
     const loadPermissions = async () => {
       try {
-        const response = await fetch('/api/permissions?limit=100&depth=0')
+        setLoading(true)
+        setError('')
+
+        const response = await fetch('/api/permissions?limit=100&depth=0', {
+          credentials: 'include',
+        })
 
         if (!response.ok) {
-          throw new Error('Unable to load permissions')
+          throw new Error(`Unable to load permissions (${response.status})`)
         }
 
         const result = await response.json()
-        const saved = Array.isArray(value) ? (value as MenuPermission[]) : []
 
-        const updated: MenuPermission[] = (
-          result.docs as PermissionRecord[]
-        ).map((menu) => {
-          const existing = saved.find(
-            (item) =>
-              String(item.menuId) === String(menu.id) ||
-              item.menuKey === menu.menuKey,
-          )
+        if (!active) return
 
-          const activities = (menu.activities || []).map((activity) => {
-            const oldActivity = existing?.activities?.find(
-              (item) => item.activityKey === activity.activityKey,
-            )
-
-            return {
-              activityKey: activity.activityKey,
-              activityName: activity.activityName,
-              enabled: oldActivity?.enabled ?? false,
-            }
-          })
-
-          return {
-            menuId: menu.id,
-            menuKey: menu.menuKey,
-            menuName: menu.menuName,
-            menuEnabled:
-              activities.length > 0 &&
-              activities.every((activity) => activity.enabled),
-            activities,
-          }
-        })
-
-        setValue(updated)
+        setPermissionRecords(result.docs || [])
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'Something went wrong',
-        )
+        if (active) {
+          setError(
+            err instanceof Error ? err.message : 'Something went wrong',
+          )
+        }
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
 
     loadPermissions()
-  }, [path])
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (loading || permissionRecords.length === 0) return
+
+    const saved = Array.isArray(value)
+      ? (value as MenuPermission[])
+      : []
+
+    const updated: MenuPermission[] = permissionRecords.map((menu) => {
+      const existing = saved.find(
+        (item) =>
+          String(item.menuId) === String(menu.id) ||
+          item.menuKey === menu.menuKey,
+      )
+
+      const activities = (menu.activities || []).map((activity) => {
+        const oldActivity = existing?.activities?.find(
+          (item) => item.activityKey === activity.activityKey,
+        )
+
+        return {
+          activityKey: activity.activityKey,
+          activityName: activity.activityName,
+          enabled: oldActivity?.enabled ?? false,
+        }
+      })
+
+      return {
+        menuId: menu.id,
+        menuKey: menu.menuKey,
+        menuName: menu.menuName,
+        menuEnabled:
+          activities.length > 0 &&
+          activities.every((activity) => activity.enabled),
+        activities,
+      }
+    })
+
+    const current = JSON.stringify(saved)
+    const next = JSON.stringify(updated)
+
+    if (current !== next) {
+      setValue(updated)
+    }
+  }, [loading, permissionRecords])
 
   const toggleMenu = (menuIndex: number, checked: boolean) => {
     const updated = menuPermissions.map((menu, index) => {
@@ -139,9 +168,7 @@ export const UserMenuPermissionsField = ({ path }: { path: string }) => {
     setValue(updated)
   }
 
-  if (loading) {
-    return <p>Loading menu permissions...</p>
-  }
+  if (loading) return <p>Loading menu permissions...</p>
 
   if (error) {
     return <p style={{ color: 'red' }}>{error}</p>
