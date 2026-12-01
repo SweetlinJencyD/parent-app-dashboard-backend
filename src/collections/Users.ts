@@ -30,7 +30,7 @@ hooks: {
 
       data.userID = `EMP${String(maxNumber + 1).padStart(3, '0')}`
 
-      // Assign Admin role only to the first registered user
+      // Assign Admin role to the first user
       if (existingUsers.docs.length === 0 && !data.userrole) {
         const adminRole = await req.payload.find({
           collection: 'roles',
@@ -45,7 +45,7 @@ hooks: {
         })
 
         if (adminRole.docs.length === 0) {
-          throw new Error('Admin role not found. Please create the Admin role first.')
+          throw new Error('Admin role not found')
         }
 
         data.userrole = adminRole.docs[0].id
