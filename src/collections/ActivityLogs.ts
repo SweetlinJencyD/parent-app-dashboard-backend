@@ -1,15 +1,28 @@
+
 import type { CollectionConfig } from 'payload'
 
 const isAdmin = async (req: any): Promise<boolean> => {
-  if (!req.user) return false
+  const authenticatedUserId = req.user?.id
 
-  const userRole = req.user.userrole
-  const roleId =
-    typeof userRole === 'object' ? userRole?.id : userRole
-
-  if (!roleId) return false
+  if (!authenticatedUserId) return false
 
   try {
+    const user = await req.payload.findByID({
+      collection: 'users',
+      id: authenticatedUserId,
+      depth: 1,
+      overrideAccess: true,
+    })
+
+    const userRole = user?.userrole
+
+    const roleId =
+      typeof userRole === 'object' && userRole !== null
+        ? userRole.id
+        : userRole
+
+    if (!roleId) return false
+
     const role = await req.payload.findByID({
       collection: 'roles',
       id: roleId,
@@ -17,8 +30,21 @@ const isAdmin = async (req: any): Promise<boolean> => {
       overrideAccess: true,
     })
 
-    return role?.roleName?.trim().toLowerCase() === 'admin'
-  } catch {
+    const roleID = String(role?.roleID ?? '')
+      .trim()
+      .toLowerCase()
+
+    const roleName = String(role?.roleName ?? '')
+      .trim()
+      .toLowerCase()
+
+    return roleID === 'admin' || roleName === 'admin'
+  } catch (error) {
+    req.payload.logger?.error?.(
+      { err: error, userID: authenticatedUserId },
+      'Activity Logs: Admin role verification failed',
+    )
+
     return false
   }
 }
@@ -40,7 +66,7 @@ export const ActivityLogs: CollectionConfig = {
 
   access: {
     read: async ({ req }) => {
-      if (!req.user) return false
+      if (!req.user?.id) return false
 
       if (await isAdmin(req)) return true
 
@@ -77,7 +103,8 @@ export const ActivityLogs: CollectionConfig = {
       }
     },
 
-    create: ({ req }) => Boolean(req.user),
+    create: ({ req }) => Boolean(req.user?.id),
+
     update: () => false,
     delete: () => false,
   },
@@ -191,7 +218,13 @@ export const ActivityLogs: CollectionConfig = {
   hooks: {
     beforeChange: [
       ({ data, req, operation }) => {
-        if (operation === 'create' && req.user) {
+        if (operation === 'create') {
+          if (!req.user?.id) {
+            throw new Error('Authentication required to create activity logs.')
+          }
+
+          // Always use the authenticated user.
+          // Never trust the user ID sent from the frontend.
           data.user = req.user.id
         }
 
