@@ -248,6 +248,9 @@ export interface Permission {
 export interface UserPermission {
   id: number;
   user: number | User;
+  /**
+   * Stores module access permissions including View, Create, Edit and Delete permissions for each module.
+   */
   menuPermissions?:
     | {
         [k: string]: unknown;

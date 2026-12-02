@@ -1,5 +1,4 @@
 import type { CollectionConfig } from 'payload'
-import { isAdmin } from '../access/isAdmin'
 
 export const Roles: CollectionConfig = {
   slug: 'roles',
@@ -47,13 +46,8 @@ export const Roles: CollectionConfig = {
   },
 
   access: {
-    // Role names are needed by the frontend role dropdown.
     read: () => true,
-
-    // Only an authenticated Admin can create, edit, or delete roles.
-    create: async ({ req }) => isAdmin(req),
-    update: async ({ req }) => isAdmin(req),
-    delete: async ({ req }) => isAdmin(req),
+    create: () => true,
   },
 
   fields: [

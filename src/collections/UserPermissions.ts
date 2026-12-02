@@ -1,5 +1,28 @@
+
 import type { CollectionConfig } from 'payload'
-import { isAdmin } from '../access/isAdmin'
+
+const isAdmin = async (req: any) => {
+  if (!req.user) return false
+
+  const userRole = req.user.userrole
+  const roleId =
+    typeof userRole === 'object' ? userRole?.id : userRole
+
+  if (!roleId) return false
+
+  try {
+    const role = await req.payload.findByID({
+      collection: 'roles',
+      id: roleId,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    return role?.roleName?.toLowerCase() === 'admin'
+  } catch {
+    return false
+  }
+}
 
 export const UserPermissions: CollectionConfig = {
   slug: 'user-permissions',
@@ -11,12 +34,10 @@ export const UserPermissions: CollectionConfig = {
 
   access: {
     read: async ({ req }) => {
-      if (!req.user?.id) return false
+      if (!req.user) return false
 
-      // Admin can view every user's permission document.
       if (await isAdmin(req)) return true
 
-      // A normal authenticated user can only read their own document.
       return {
         user: {
           equals: req.user.id,
@@ -41,9 +62,11 @@ export const UserPermissions: CollectionConfig = {
     {
       name: 'menuPermissions',
       type: 'json',
-      label: 'Menu & Activity Permissions',
+      label: 'Module & CRUD Permissions',
       defaultValue: [],
       admin: {
+        description:
+          'Stores module access permissions including View, Create, Edit and Delete permissions for each module.',
         components: {
           Field: '/components/UserMenuPermissionsField#UserMenuPermissionsField',
         },

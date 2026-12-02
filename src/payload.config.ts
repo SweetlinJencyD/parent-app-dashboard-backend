@@ -16,14 +16,6 @@ import { ActivityLogs } from './collections/ActivityLogs'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
-const payloadSecret = process.env.PAYLOAD_SECRET
-
-if (!payloadSecret) {
-  throw new Error(
-    'PAYLOAD_SECRET is missing. Set a stable, strong PAYLOAD_SECRET in the Render environment variables.',
-  )
-}
-
 export default buildConfig({
 cors: [
   'http://localhost:3000',
@@ -48,7 +40,7 @@ csrf: [
 
   editor: lexicalEditor(),
 
-  secret: payloadSecret,
+  secret: process.env.PAYLOAD_SECRET || '',
 
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
@@ -103,30 +95,27 @@ onInit: async (payload) => {
 
   for (const permission of defaultPermissions) {
     const existing = await payload.find({
-  collection: 'permissions',
-  where: {
-    menuKey: {
-      equals: permission.menuKey,
-    },
-  },
-  limit: 1,
-  overrideAccess: true,
-})
+      collection: 'permissions',
+      where: {
+        menuKey: {
+          equals: permission.menuKey,
+        },
+      },
+      limit: 1,
+    })
 
-if (existing.docs.length === 0) {
-  await payload.create({
-    collection: 'permissions',
-    data: permission,
-    overrideAccess: true,
-  })
-} else {
-  await payload.update({
-    collection: 'permissions',
-    id: existing.docs[0].id,
-    data: permission,
-    overrideAccess: true,
-  })
-}
+    if (existing.docs.length === 0) {
+      await payload.create({
+        collection: 'permissions',
+        data: permission,
+      })
+    } else {
+      await payload.update({
+        collection: 'permissions',
+        id: existing.docs[0].id,
+        data: permission,
+      })
+    }
   }
 },
 
