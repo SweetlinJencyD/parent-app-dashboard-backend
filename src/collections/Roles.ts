@@ -1,4 +1,31 @@
+
 import type { CollectionConfig } from 'payload'
+
+const isAdmin = async (user: any, payload: any): Promise<boolean> => {
+  if (!user) return false
+
+  const userRole = user.userrole
+
+  const roleId =
+    typeof userRole === 'object' && userRole !== null
+      ? userRole.id
+      : userRole
+
+  if (!roleId) return false
+
+  try {
+    const role = await payload.findByID({
+      collection: 'roles',
+      id: roleId,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    return role?.roleName?.trim().toLowerCase() === 'admin'
+  } catch {
+    return false
+  }
+}
 
 export const Roles: CollectionConfig = {
   slug: 'roles',
@@ -46,8 +73,31 @@ export const Roles: CollectionConfig = {
   },
 
   access: {
-    read: () => true,
-    create: () => true,
+    read: async ({ req }) => {
+      if (!req.user) return false
+
+      if (await isAdmin(req.user, req.payload)) {
+        return true
+      }
+
+      return {
+        roleName: {
+          not_equals: 'Admin',
+        },
+      }
+    },
+
+    create: async ({ req }) => {
+      return await isAdmin(req.user, req.payload)
+    },
+
+    update: async ({ req }) => {
+      return await isAdmin(req.user, req.payload)
+    },
+
+    delete: async ({ req }) => {
+      return await isAdmin(req.user, req.payload)
+    },
   },
 
   fields: [
@@ -57,6 +107,11 @@ export const Roles: CollectionConfig = {
       required: true,
       unique: true,
       label: 'Role ID',
+      admin: {
+        components: {
+          Field: '/components/AutoRoleIDField#AutoRoleIDField',
+        },
+      },
     },
     {
       name: 'roleName',

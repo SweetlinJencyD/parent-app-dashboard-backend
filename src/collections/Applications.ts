@@ -1,14 +1,113 @@
+
 import type { CollectionConfig } from 'payload'
+
+const isAdmin = async (user: any, payload: any): Promise<boolean> => {
+  if (!user) return false
+
+  const userRole = user.userrole
+  const roleId =
+    typeof userRole === 'object' && userRole !== null
+      ? userRole.id
+      : userRole
+
+  if (!roleId) return false
+
+  try {
+    const role = await payload.findByID({
+      collection: 'roles',
+      id: roleId,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    return role?.roleName?.trim().toLowerCase() === 'admin'
+  } catch {
+    return false
+  }
+}
+
+const hasApplicationPermission = async (
+  user: any,
+  payload: any,
+  activityKey: string,
+): Promise<boolean> => {
+  if (!user) return false
+
+  try {
+    const result = await payload.find({
+      collection: 'user-permissions',
+      where: {
+        user: {
+          equals: user.id,
+        },
+      },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    const menuPermissions = result.docs[0]?.menuPermissions || []
+
+    const applicationPermission = menuPermissions.find(
+      (permission: any) => permission.menuKey === 'applications',
+    )
+
+    if (!applicationPermission?.menuEnabled) return false
+
+    return applicationPermission.activities?.some(
+      (activity: any) =>
+        (activity.activityKey === activityKey ||
+          (activityKey === 'apps-create' &&
+            activity.activityKey === 'app-create')) &&
+        activity.enabled === true,
+    ) === true
+  } catch (error) {
+    console.error('Application permission check failed:', error)
+    return false
+  }
+}
 
 export const Applications: CollectionConfig = {
   slug: 'applications',
 
   access: {
-    read: () => true,
-    create: () => true,
-    update: () => true,
-    delete: () => true,
+    read: async ({ req }) => {
+      if (!req.user) return false
+
+      if (await isAdmin(req.user, req.payload)) return true
+
+      return await hasApplicationPermission(
+        req.user,
+        req.payload,
+        'apps',
+      )
+    },
+
+    create: async ({ req }) => {
+      if (!req.user) return false
+
+      if (await isAdmin(req.user, req.payload)) return true
+
+      return await hasApplicationPermission(
+        req.user,
+        req.payload,
+        'apps-create',
+      )
+    },
+
+    update: async ({ req }) => {
+      if (!req.user) return false
+
+      return await isAdmin(req.user, req.payload)
+    },
+
+    delete: async ({ req }) => {
+      if (!req.user) return false
+
+      return await isAdmin(req.user, req.payload)
+    },
   },
+
   hooks: {
     beforeValidate: [
       async ({ data, operation, req }) => {
@@ -62,6 +161,11 @@ export const Applications: CollectionConfig = {
       label: 'Application ID',
       required: true,
       unique: true,
+      admin: {
+        components: {
+          Field: '/components/AutoApplicationIDField#AutoApplicationIDField',
+        },
+      },
     },
     {
       name: 'applicationName',
@@ -75,7 +179,6 @@ export const Applications: CollectionConfig = {
       label: 'Application Version',
       required: true,
     },
-
     {
       name: 'applicationIcon',
       type: 'select',
@@ -102,7 +205,6 @@ export const Applications: CollectionConfig = {
         { label: 'Grid', value: 'LayoutGrid' },
       ],
     },
-
     {
       name: 'applicationLink',
       type: 'text',
@@ -116,14 +218,8 @@ export const Applications: CollectionConfig = {
       required: true,
       defaultValue: 'Active',
       options: [
-        {
-          label: 'Active',
-          value: 'Active',
-        },
-        {
-          label: 'Deactive',
-          value: 'Deactive',
-        },
+        { label: 'Active', value: 'Active' },
+        { label: 'Deactive', value: 'Deactive' },
       ],
     },
     {

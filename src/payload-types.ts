@@ -136,6 +136,7 @@ export interface User {
   userID: string;
   username: string;
   userrole: number | Role;
+  isApproved?: boolean | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -394,6 +395,7 @@ export interface UsersSelect<T extends boolean = true> {
   userID?: T;
   username?: T;
   userrole?: T;
+  isApproved?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

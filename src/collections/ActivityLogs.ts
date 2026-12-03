@@ -1,3 +1,4 @@
+
 import type { CollectionConfig } from 'payload'
 
 const isAdmin = async (req: any): Promise<boolean> => {
@@ -5,7 +6,9 @@ const isAdmin = async (req: any): Promise<boolean> => {
 
   const userRole = req.user.userrole
   const roleId =
-    typeof userRole === 'object' ? userRole?.id : userRole
+    typeof userRole === 'object' && userRole !== null
+      ? userRole.id
+      : userRole
 
   if (!roleId) return false
 
@@ -42,8 +45,10 @@ export const ActivityLogs: CollectionConfig = {
     read: async ({ req }) => {
       if (!req.user) return false
 
+      // Admin can view all activity logs
       if (await isAdmin(req)) return true
 
+      // Get this user's assigned log-view permissions
       const permissionResult = await req.payload.find({
         collection: 'user-permissions',
         where: {
@@ -56,7 +61,8 @@ export const ActivityLogs: CollectionConfig = {
         overrideAccess: true,
       })
 
-      const assignedUsers = permissionResult.docs[0]?.viewLogUsers
+      const assignedUsers =
+        permissionResult.docs[0]?.viewLogUsers
 
       if (!Array.isArray(assignedUsers) || assignedUsers.length === 0) {
         return false
@@ -64,7 +70,9 @@ export const ActivityLogs: CollectionConfig = {
 
       const assignedUserIds = assignedUsers
         .map((item: any) =>
-          typeof item === 'object' && item !== null ? item.id : item,
+          typeof item === 'object' && item !== null
+            ? item.id
+            : item,
         )
         .filter(Boolean)
 
@@ -77,16 +85,36 @@ export const ActivityLogs: CollectionConfig = {
       }
     },
 
+    // Admin cannot create activity logs
     create: async ({ req }) => {
-  if (!req.user) return false;
-
-  const admin = await isAdmin(req);
-
-  return !admin;
-},
+      if (!req.user) return false
+      return !(await isAdmin(req))
+    },
 
     update: () => false,
     delete: () => false,
+  },
+
+  hooks: {
+    beforeChange: [
+      async ({ data, req, operation }) => {
+        if (operation === 'create') {
+          if (!req.user) {
+            throw new Error('Login required to create activity logs.')
+          }
+
+          // Extra backend protection for Admin
+          if (await isAdmin(req)) {
+            throw new Error('Admin activity logging is disabled.')
+          }
+
+          // Always store the logged-in user's ID
+          data.user = req.user.id
+        }
+
+        return data
+      },
+    ],
   },
 
   fields: [
@@ -194,20 +222,4 @@ export const ActivityLogs: CollectionConfig = {
       label: 'Description',
     },
   ],
-
-  hooks: {
-  beforeChange: [
-    async ({ data, req, operation }) => {
-      if (operation === 'create' && req.user) {
-        if (await isAdmin(req)) {
-          throw new Error('Admin activity logging is disabled.');
-        }
-
-        data.user = req.user.id;
-      }
-
-      return data;
-    },
-  ],
-},
 }

@@ -1,5 +1,31 @@
 import type { CollectionConfig } from 'payload'
 
+const isAdmin = async (user: any, payload: any): Promise<boolean> => {
+  if (!user) return false
+
+  const userRole = user.userrole
+
+  const roleId =
+    typeof userRole === 'object' && userRole !== null
+      ? userRole.id
+      : userRole
+
+  if (!roleId) return false
+
+  try {
+    const role = await payload.findByID({
+      collection: 'roles',
+      id: roleId,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    return role?.roleName?.trim().toLowerCase() === 'admin'
+  } catch {
+    return false
+  }
+}
+
 export const Users: CollectionConfig = {
   slug: 'users',
 
@@ -31,6 +57,34 @@ export const Users: CollectionConfig = {
         return data
       },
     ],
+
+    beforeChange: [
+      async ({ data, operation, req }) => {
+        if (operation === 'create' && data) {
+          const admin = await isAdmin(req.user, req.payload)
+
+          data.isApproved = admin
+        }
+
+        return data
+      },
+    ],
+
+    beforeLogin: [
+      async ({ user, req }) => {
+        const admin = await isAdmin(user, req.payload)
+
+        if (admin) return user
+
+        if (user.isApproved !== true) {
+          throw new Error(
+            'Your account has not been approved by the administrator.',
+          )
+        }
+
+        return user
+      },
+    ],
   },
 
   admin: {
@@ -39,15 +93,42 @@ export const Users: CollectionConfig = {
   },
 
   auth: {
-  tokenExpiration: 7200,
-  useSessions: true,
-},
+    tokenExpiration: 7200,
+    useSessions: true,
+    maxLoginAttempts: 5,
+    lockTime: 10 * 60 * 1000,
+  },
 
   access: {
-    read: () => true,
-    create: () => true,
-    update: () => true,
-    delete: () => true,
+    read: async ({ req }) => {
+      if (!req.user) return false
+
+      if (await isAdmin(req.user, req.payload)) return true
+
+      return {
+        id: {
+          equals: req.user.id,
+        },
+      }
+    },
+
+    create: async ({ req }) => {
+      if (!req.user) return false
+
+      return await isAdmin(req.user, req.payload)
+    },
+
+    update: async ({ req }) => {
+      if (!req.user) return false
+
+      return await isAdmin(req.user, req.payload)
+    },
+
+    delete: async ({ req }) => {
+      if (!req.user) return false
+
+      return await isAdmin(req.user, req.payload)
+    },
   },
 
   fields: [
@@ -57,6 +138,11 @@ export const Users: CollectionConfig = {
       required: true,
       unique: true,
       label: 'User ID',
+      admin: {
+        components: {
+          Field: '/components/AutoUserIDField#AutoUserIDField',
+        },
+      },
     },
     {
       name: 'username',
@@ -71,5 +157,13 @@ export const Users: CollectionConfig = {
       required: true,
       label: 'User Role',
     },
+    {
+      name: 'isApproved',
+      type: 'checkbox',
+      label: 'Account Approved',
+      defaultValue: false,
+    },
+
+
   ],
 }
