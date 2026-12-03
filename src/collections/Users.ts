@@ -1,4 +1,6 @@
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
+
+const isProd = process.env.NODE_ENV === 'production'
 
 const isAdmin = async (user: any, payload: any): Promise<boolean> => {
   if (!user) return false
@@ -77,8 +79,9 @@ export const Users: CollectionConfig = {
         if (admin) return user
 
         if (user.isApproved !== true) {
-          throw new Error(
+          throw new APIError(
             'Your account has not been approved by the administrator.',
+            403,
           )
         }
 
@@ -97,6 +100,10 @@ export const Users: CollectionConfig = {
     useSessions: true,
     maxLoginAttempts: 5,
     lockTime: 10 * 60 * 1000,
+    cookies: {
+      sameSite: isProd ? 'None' : 'Lax',
+      secure: isProd,
+    },
   },
 
   access: {
